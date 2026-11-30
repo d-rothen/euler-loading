@@ -1,8 +1,8 @@
 # Preprocessing & transforms
 
-The opt-in [serializable resize/crop APIs](transform-descriptors.md) freeze these
-authoring choices into validated Phase 1 descriptors. The callable path below
-retains its legacy inference and numerical behavior.
+Freeze field, calibration, and backend choices in a [serializable resize/crop plan](transform-descriptors.md).
+To save processed arrays as indexed datasets with verified provenance, follow
+the [spatial materialization guide](materialization.md).
 
 - [Transforms](#transforms)
 - [`MaskedValueOverride`](#maskedvalueoverride)

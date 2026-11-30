@@ -1,15 +1,25 @@
-# Captured spatial output (2.24.0, unreleased)
+# Spatial materialization
 
-This opt-in path requires contract 0.5.0 and crawler 2.11.0. It supports the
-planned crop/resize descriptors from `transform-descriptors.md`, and writes
-materialized `euler_transforms` 2.0. Loading stored output never runs history.
-Evaluator pairing and benchmark alignment are not implemented here.
+Since euler-loading 2.25.0, you can opt in to capturing crop and resize execution
+and writing the resulting arrays as indexed datasets. The writer records verified
+provenance in the `euler_transforms` 2.0 addon. Reload reads the stored data and
+validates the records. Replay is a separate, explicit operation. Define the
+operations and their inputs with a [serializable resize/crop plan](transform-descriptors.md).
+
+Install euler-loading using the [README instructions](../README.md#install).
+The package declares its compatible ds-crawler and euler-dataset-contract
+dependencies in [pyproject.toml](../pyproject.toml). The example below uses the
+`torch_cpu` backend, which requires PyTorch from the `[gpu]` extra.
+
+For a config-driven exporter, use `euler-preprocess spatial`. This workflow
+covers spatial export and reload. Evaluator pairing and benchmark alignment are
+outside its scope. See the [euler-preprocess spatial guide](https://github.com/d-rothen/euler-preprocess/blob/main/docs/spatial.md).
 
 ```python
 from euler_loading import SamplePreprocessor, execution_profile, output_encoding
 
 # dataset is a MultiModalDataset with the actual source decoders and no opaque
-# transforms. fields/image_planes are explicit Phase 1 descriptor bindings.
+# transforms. fields and image_planes are explicit descriptor bindings.
 sources = dataset.describe_transform_sources(fields, revisions=source_revisions)
 plan = SamplePreprocessor.from_config(preprocessing).export_descriptor(
     fields=fields, image_planes=image_planes, sources=sources,
@@ -20,7 +30,7 @@ ids = [dataset.sample_full_id(i, "rgb") for i in range(len(dataset))]
 writer = dataset.create_output_writer(
     "rgb", "/output/rgb", derivation=plan,
     dataset_id="cropped_rgb", revision="export_v1",
-    encoding=output_encoding("png_rgb8"), expected_full_ids=ids,
+    encoding=output_encoding("npy"), expected_full_ids=ids,
 )
 for i in range(len(dataset)):
     sample = dataset[i]  # values plus per-sample provenance, including in workers
@@ -29,12 +39,13 @@ for i in range(len(dataset)):
 writer.finalize()
 ```
 
-Each selected output needs its own writer and distinct dataset ID. Depth uses
-`output_encoding("png_depth16", scale=0.001)` or exact `npy`; mask uses
-`png_mask8` or `npy`. NPY also preserves K and rays. Decoded depth must be in
-`meter`; implicit unit conversion is refused. PNG rejects clipping and pins
-NumPy/Pillow versions. Output profiles, dimensions, file types and depth scale
-come from the output codec, and per-file encoding metadata is checked on reload.
+Each selected output needs its own writer and distinct dataset ID. NPY stores
+arrays exactly, including K and rays. For PNG, use `png_rgb8` with HWC float32
+RGB in `[0, 1]`, `output_encoding("png_depth16", scale=0.001)` with HW float32
+depth, or `png_mask8` with HW boolean masks. All depth outputs require decoded
+values in `meter`. PNG rejects clipping and pins NumPy/Pillow versions. Output
+profiles, dimensions, file types and depth scale come from the output codec,
+and per-file encoding metadata is checked on reload.
 Different variant sizes omit dataset-wide dimensions. The writer never uses
 source metadata as encoder arguments.
 PNG refuses quantization that changes invalid-pixel classification. Ordinary
@@ -42,9 +53,10 @@ source attributes are retained; current encoding and receipt metadata are rebuil
 Validated ZIP destinations use the `.zip` suffix (also when `zip=True` is given).
 
 To change output IDs, pass `output_full_ids={"rgb":"/scene/frame/crop_a"}` and
-optionally `output_basenames={"rgb":"crop_a.png"}` to `write_sample`. Mapping is
-explicit even if IDs are preserved. For multiple geometries/calibrations, freeze
-`{variant_id: descriptor}` in both capture and the writer, then use
+optionally `output_basenames={"rgb":"crop_a.png"}` to `write_sample`. By default,
+`write_sample` keeps the source ID. The receipt always records the mapping.
+For multiple geometries or calibrations, freeze `{variant_id: descriptor}` in
+both capture and the writer, then use
 `dataset.capture_sample(i, variant_id="crop_a")`. A variant is a declared recipe,
 not a filename convention. More than one calibration requires an explicit
 qualified selection. This API executes one concrete source plane per variant;
@@ -56,8 +68,13 @@ method checks decoded identity and reproduces the calibrated matrix without
 mutating source K. Alternatively, create a writer for the `intrinsics` field to
 materialize per-frame K as its own output modality.
 
+In this example, `original_K` and `original_sample` are the decoded inputs for
+sample 0 before the crop or resize.
+
 ```python
 from euler_loading import CalibrationView, replay_from_arrays
+
+sample = dataset[0]
 view = CalibrationView(plan, sample["provenance"]["execution"], "intrinsics")
 K_out = view.resolve(original_K)
 replayed = replay_from_arrays(plan, sample["provenance"]["execution"], original_sample)

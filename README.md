@@ -212,15 +212,14 @@ The machine-readable version is
 
 ## Documentation
 
-- [Serializable resize/crop plans](docs/transform-descriptors.md): Phase 1 export,
-  explicit backend and calibration bindings, resolution, and output profiles.
-
 | Guide | Covers |
 |---|---|
 | [Dataset & modalities](docs/dataset.md) | `Modality` and `MultiModalDataset` reference, the sample dict, splits, scoped metadata, zip archives, layout-aware loading |
 | [Loaders & writers](docs/loaders.md) | The loader contract, automatic resolution, per-file attributes, the full built-in inventory |
 | [Preprocessing & transforms](docs/preprocessing.md) | Cross-modal transforms, `SamplePreprocessor`, calibration-aware resize and crop |
+| [Serializable resize/crop plans](docs/transform-descriptors.md) | Plan export, backend and calibration bindings, and output profiles |
 | [Writing outputs](docs/writing.md) | Writing predictions back in dataset-native formats and re-indexing them |
+| [Spatial materialization](docs/materialization.md) | Opt-in writing and reloading of cropped or resized datasets with verified provenance |
 | [Examples](examples/) | Runnable scripts against real datasets |
 
 ## Development
@@ -238,5 +237,3 @@ release process.
 ## License
 
 [MIT](LICENSE) © Daniel Rothenpieler
-
-See [Phase 2 materialization](docs/materialization.md) for the opt-in captured spatial workflow (2.24.0, unreleased).

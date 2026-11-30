@@ -1,12 +1,11 @@
 # Serializable resize/crop plans
 
-The 2.23.0 source changes add opt-in Phase 1 APIs paired with
-`euler-dataset-contract>=0.4.0`. Install the matching source changes until they
-are released. The normative wire format, canonical encoding, schemas, and shared
-fixtures live in the contract package's `docs/phase1.md`.
+Serializable resize/crop plans are available in euler-loading 2.25.0 and later.
+The wire format, canonical encoding, schemas, and shared fixtures are documented
+in the [euler-dataset-contract descriptor specification](https://github.com/d-rothen/euler-dataset-contract/blob/main/docs/phase1.md).
 
-Existing `SamplePreprocessor(sample)` behavior is preserved. Export a plan to
-freeze its fields, reference image plane, calibration, and numerical backend:
+Export a plan to freeze the preprocessor's fields, reference image plane,
+calibration, and numerical backend.
 
 ```python
 from euler_dataset_contract.testing import descriptor_fixture, evidence_cases
@@ -92,11 +91,11 @@ a universal unit-length guarantee. Output profiles therefore conservatively use
 `normalization: "none"` after resize. Same-size resize is identity. Cropping
 selects rays and leaves magnitude unchanged. Regeneration remains unsupported.
 
-The checked pinhole path applies `K_out = C @ R @ K_in`, including skew. For
-480×960 → 384×768 → center crop 320×640, crop offsets are 32,64 and K becomes
+The descriptor executor and shared intrinsics helpers apply
+`K_out = C @ R @ K_in`, including skew. For 480×960 → 384×768 → center crop
+320×640, the crop offsets are 32,64 and K becomes
 `[[640,0,319.5],[0,640,159.5],[0,0,1]]`. Tests include projected points, nonuniform
-resize, odd/off-center crops, and source immutability. The older helper retains
-its known skew behavior for legacy callers.
+resize, odd/off-center crops, and source immutability.
 
 Loading registers descriptor validators on import in the parent and spawned
 workers, and idempotently initializes them during binding/resolution. Core-only
@@ -105,10 +104,9 @@ execution support. Exact `1.0` versions are required by capable readers.
 The registered representation validator also compares the containing head's
 legacy key with the canonical identity and alias conditions.
 
-The descriptor's only state is `planned`. Per-sample receipt capture, writer
-metadata propagation, hierarchy-aware output calibration, preprocessing CLI
-wiring, and evaluation replay remain later phases. The existing source-backed
-writer still has the Phase 0 metadata caveats.
+Exported descriptors have state `planned`. To capture execution receipts, save
+output calibration, or write and reload indexed outputs, follow the
+[spatial materialization guide](materialization.md).
 
 Run the normal unit suite with `pytest`; development dependencies include
 `jsonschema` for schema/export conformance. Tests use synthetic inputs and CPU

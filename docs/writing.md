@@ -7,6 +7,7 @@ IDs — and then loaded as just another modality.
 - [Writer resolution](#writer-resolution)
 - [`write_sample`](#write_sample)
 - [Dataset writers](#dataset-writers)
+- [Materializing crop and resize outputs](#materializing-crop-and-resize-outputs)
 - [Scoped output](#scoped-output)
 
 ## Writer resolution
@@ -104,9 +105,9 @@ writer.save_index()
 ```
 
 `create_output_writer(modality_name, root, *, zip=False, metadata_scope=None, path_prefix=None)`
-mirrors the source modality's dataset-head contract and index metadata onto the
-output, including its `addons.euler_loading` entry, so the new dataset describes
-itself the same way the input did.
+uses the ordinary writer path and mirrors the source modality's dataset-head
+contract and index metadata onto the output, including its `addons.euler_loading`
+entry.
 
 Pass `zip=True` for a `ZipDatasetWriter`. **One `ZipDatasetWriter` owns and
 finalises one archive** — never open two concurrently for the same path.
@@ -125,6 +126,14 @@ writer = create_dataset_writer_from_index(
 )
 ```
 
+## Materializing crop and resize outputs
+
+With transform capture enabled, pass `derivation=` to `create_output_writer`
+and pass the sample's `provenance` to `write_sample`. Call `writer.finalize()`
+to verify and publish the indexed output. See the
+[spatial materialization guide](materialization.md) for the full workflow,
+encoding options, and reload behavior.
+
 ## Scoped output
 
 To emit several logical modalities into one physical root or archive, give each
@@ -136,9 +145,10 @@ rgb_writer   = dataset.create_output_writer("rgb", output_root, metadata_scope="
 depth_writer = dataset.create_output_writer("sparse_depth", output_root, metadata_scope="sparse_depth", path_prefix="sparse_depth")
 ```
 
-`path_prefix` (ds-crawler >= 2.14) puts each modality's files below its own
-directory of the root, so modalities whose files share IDs and basenames do not
-overwrite each other; the index paths include the prefix.
+For ordinary dataset writers, `path_prefix` (ds-crawler >= 2.14) puts each
+modality's files below its own directory of the root, so modalities whose files
+share IDs and basenames do not overwrite each other. The index paths include the
+prefix.
 
 The resulting layout is exactly what
 [scoped metadata](dataset.md#scoped-ds-crawler-metadata) expects on the way back
